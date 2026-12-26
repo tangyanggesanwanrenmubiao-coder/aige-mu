@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIゲームメーカー(APIキー不要)</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;background:#12141c;color:#eee}
+header{padding:14px 18px;background:#1c2030;font-size:20px;font-weight:700}
+main{display:flex;flex-wrap:wrap;gap:16px;padding:16px;justify-content:center}
+.panel{background:#1c2030;border-radius:12px;padding:14px;flex:1 1 320px;max-width:520px}
+label{display:block;margin:10px 0 4px;font-size:13px;color:#aab}
+input,select,textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #3a4160;background:#12141c;color:#eee;font-size:15px}
+input[type=color]{padding:2px;height:38px}
+input[type=range]{padding:0}
+.row{display:flex;gap:10px}
+.row>div{flex:1}
+button{padding:10px 12px;border:0;border-radius:8px;background:#2c3354;color:#fff;font-size:14px;cursor:pointer}
+button:hover{background:#3a4370}
+button.main{width:100%;margin-top:14px;padding:13px;background:#ff5d8f;font-size:16px;font-weight:700}
+button.main:hover{background:#ff7aa3}
+button:disabled{opacity:.5}
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.tabs button{flex:1}
+.tabs button.on{background:#ff5d8f}
+details{margin-top:12px}
+summary{cursor:pointer;color:#aab;font-size:14px}
+.note{font-size:12px;color:#99a;line-height:1.7}
+#msg{min-height:20px;font-size:14px}
+.prog{height:8px;background:#12141c;border-radius:4px;margin-top:12px}
+.prog div{height:100%;width:0;background:#ff5d8f;border-radius:4px;transition:width .3s}
+pre{max-height:120px;overflow:auto;font-size:11px;color:#8a93b8;white-space:pre-wrap;background:#12141c;padding:8px;border-radius:8px}
+.bar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+iframe{width:100%;aspect-ratio:3/4;border:0;border-radius:10px;background:#000}
+</style>
+</head>
+<body>
+<header>🎮 AIゲームメーカー(APIキー不要・無料)</header>
+<main>
+  <div class="panel">
+    <div class="tabs">
+      <button id="tabT" class="on">🧩 かんたん(すぐ作れる)</button>
+      <button id="tabA">🤖 無料AI(ブラウザ内蔵)</button>
+    </div>
+
+    <label>ゲームのアイデア</label>
+    <textarea id="idea" rows="3" placeholder="例:宇宙でUFOを撃つシューティング / 猫がジャンプして走るゲーム / 赤いゾンビを避けるゲーム"></textarea>
+
+    <div id="boxT">
+      <button class="main" id="goAuto">🪄 アイデアからおまかせで作る</button>
+      <details open>
+        <summary>細かく設定する</summary>
+        <label>ジャンル</label>
+        <select id="genre">
+          <option value="shooter">シューティング</option>
+          <option value="dodge">避けゲー</option>
+          <option value="runner">ジャンプラン</option>
+          <option value="clicker">クリッカー</option>
+        </select>
+        <label>タイトル</label>
+        <input id="title" value="マイゲーム">
+        <div class="row">
+          <div><label>主人公の絵文字</label><input id="emoji" value="🚀"></div>
+          <div><label>敵・障害物の絵文字</label><input id="enemy" value="👾"></div>
+        </div>
+        <div class="row">
+          <div><label>メインカラー</label><input id="color" type="color" value="#ffd54a"></div>
+          <div><label>背景色</label><input id="bg" type="color" value="#101830"></div>
+        </div>
+        <label>難易度(1〜10):<span id="spv">5</span></label>
+        <input id="speed" type="range" min="1" max="10" value="5">
+        <button class="main" id="goT">✨ この設定で作る</button>
+      </details>
+    </div>
+
+    <div id="boxA" hidden>
+      <label>AIにやらせること</label>
+      <select id="aimode">
+        <option value="cfg">設定を考えてもらう(安定・おすすめ)</option>
+        <option value="code">ゲームのコードを書いてもらう(自由だけど失敗しやすい)</option>
+      </select>
+      <label>AIモデル(初回だけダウンロードします)</label>
+      <select id="model"><option value="">読み込み中…</option></select>
+      <button class="main" id="goA">🤖 AIで作る</button>
+      <button id="stop" hidden style="margin-top:8px">⏹ 中止</button>
+      <div class="prog"><div id="barP"></div></div>
+      <pre id="log"></pre>
+      <p class="note">
+        AIはあなたのブラウザの中で動きます。APIキーも料金もいりません。<br>
+        ・初回はAIのデータ(1〜2GBくらい)をダウンロードするので時間がかかります。2回目からは保存されたものを使います。<br>
+        ・WebGPUが使える環境が必要です(PCのChrome / Edge がおすすめ)。<br>
+        ・小さなAIなので、コードを書かせるモードは動かないゲームになることがあります。その場合は「設定を考えてもらう」を使ってください。
+      </p>
+    </div>
+    <p id="msg"></p>
+  </div>
+
+  <div class="panel">
+    <div class="bar">
+      <button id="cp">📋 HTMLをコピー</button>
+      <button id="dl">💾 保存</button>
+      <button id="rl">🔄 リスタート</button>
+    </div>
+    <iframe id="fr" sandbox="allow-scripts"></iframe>
+    <p class="note">ゲームの画面をクリックしてから操作してください。PCは矢印キーとスペース、スマホはタップとスワイプで遊べます。</p>
+  </div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let cur='';
+
+/* ---------- ゲームのひな形(4ジャンル) ---------- */
+const T={};
+
+T.shooter=`
+const c=document.getElementById('c'),x=c.getContext('2d');
+const W=c.width,H=c.height,SP=__SPEED__;
+let px=W/2,py=H-60,bul=[],en=[],score=0,over=false,t=0,keys={};
+function reset(){bul=[];en=[];score=0;over=false;t=0;px=W/2}
+addEventListener('keydown',e=>{keys[e.key]=1;if(over&&e.key==' ')reset()});
+addEventListener('keyup',e=>keys[e.key]=0);
+function mx(e){const r=c.getBoundingClientRect();return (e.clientX-r.left)*W/r.width}
+c.addEventListener('pointermove',e=>{px=mx(e)});
+c.addEventListener('pointerdown',e=>{px=mx(e);if(over)reset()});
+function loop(){
+ x.fillStyle='__BG__';x.fillRect(0,0,W,H);
+ if(!over){
+  t++;
+  if(keys.ArrowLeft)px-=6;if(keys.ArrowRight)px+=6;
+  px=Math.max(20,Math.min(W-20,px));
+  if(t%12==0)bul.push({x:px,y:py});
+  if(t%Math.max(12,45-SP*4)==0)en.push({x:30+Math.random()*(W-60),y:-20,v:1+SP*0.35+Math.random()});
+  bul.forEach(b=>b.y-=9);en.forEach(e=>e.y+=e.v);
+  bul=bul.filter(b=>b.y>-10);
+  for(const e of en){
+   for(const b of bul){if(Math.abs(e.x-b.x)<22&&Math.abs(e.y-b.y)<22){e.dead=1;b.y=-99;score++}}
+   if(Math.abs(e.x-px)<24&&Math.abs(e.y-py)<24)over=true;
+   if(e.y>H)over=true;
+  }
+  en=en.filter(e=>!e.dead);
+ }
+ x.fillStyle='__COLOR__';bul.forEach(b=>x.fillRect(b.x-2,b.y-8,4,14));
+ x.font='36px serif';x.textAlign='center';x.textBaseline='middle';
+ x.fillText('__EMOJI__',px,py);
+ en.forEach(e=>x.fillText('__ENEMY__',e.x,e.y));
+ x.fillStyle='#fff';x.font='20px sans-serif';x.textAlign='left';x.fillText('SCORE '+score,10,24);
+ if(over){x.textAlign='center';x.font='32px sans-serif';x.fillText('GAME OVER',W/2,H/2);x.font='16px sans-serif';x.fillText('タップ / スペースでリトライ',W/2,H/2+36)}
+ requestAnimationFrame(loop)}
+loop();`;
+
+T.dodge=`
+const c=document.getElementById('c'),x=c.getContext('2d');
+const W=c.width,H=c.height,SP=__SPEED__;
+let px=W/2,items=[],score=0,over=false,t=0,keys={},life=3;
+function reset(){px=W/2;items=[];score=0;over=false;t=0;life=3}
+addEventListener('keydown',e=>{keys[e.key]=1;if(over&&e.key==' ')reset()});
+addEventListener('keyup',e=>keys[e.key]=0);
+function mx(e){const r=c.getBoundingClientRect();return (e.clientX-r.left)*W/r.width}
+c.addEventListener('pointermove',e=>{px=mx(e)});
+c.addEventListener('pointerdown',e=>{px=mx(e);if(over)reset()});
+function loop(){
+ x.fillStyle='__BG__';x.fillRect(0,0,W,H);
+ if(!over){
+  t++;
+  if(keys.ArrowLeft)px-=7;if(keys.ArrowRight)px+=7;
+  px=Math.max(24,Math.min(W-24,px));
+  if(t%Math.max(10,40-SP*3)==0)items.push({x:24+Math.random()*(W-48),y:-20,v:2+SP*0.5+Math.random()*2,good:Math.random()<0.3});
+  items.forEach(i=>i.y+=i.v);
+  for(const i of items){
+   if(Math.abs(i.x-px)<32&&Math.abs(i.y-(H-70))<32){
+    i.hit=1;
+    if(i.good)score+=5;else{life--;if(life<=0)over=true}
+   }
+  }
+  items=items.filter(i=>!i.hit&&i.y<H+30);
+  if(t%60==0)score++;
+ }
+ x.textAlign='center';x.textBaseline='middle';
+ x.font='40px serif';x.fillText('__EMOJI__',px,H-70);
+ x.font='32px serif';items.forEach(i=>x.fillText(i.good?'⭐':'__ENEMY__',i.x,i.y));
+ x.fillStyle='__COLOR__';x.font='bold 20px sans-serif';x.textAlign='left';
+ x.fillText('SCORE '+score+'   LIFE '+'❤'.repeat(Math.max(0,life)),10,26);
+ if(over){x.textAlign='center';x.font='32px sans-serif';x.fillText('GAME OVER',W/2,H/2);x.font='16px sans-serif';x.fillText('タップ / スペースでリトライ',W/2,H/2+36)}
+ requestAnimationFrame(loop)}
+loop();`;
+
+T.runner=`
+const c=document.getElementById('c'),x=c.getContext('2d');
+const W=c.width,H=c.height,SP=__SPEED__,G=H-140;
+let y=0,vy=0,obs=[],score=0,over=false,t=0,next=200;
+function reset(){y=0;vy=0;obs=[];score=0;over=false;t=0;next=200}
+function jump(){if(over){reset();return}if(y==0)vy=15}
+addEventListener('keydown',e=>{if(e.key==' '||e.key=='ArrowUp'){e.preventDefault();jump()}});
+c.addEventListener('pointerdown',jump);
+function loop(){
+ x.fillStyle='__BG__';x.fillRect(0,0,W,H);
+ x.fillStyle='__COLOR__';x.fillRect(0,G,W,4);
+ if(!over){
+  t++;score=Math.floor(t/6);
+  vy-=0.8;y+=vy;if(y<0){y=0;vy=0}
+  const sp=3+SP*0.6+t/900;
+  next-=sp;
+  if(next<=0){const h=36+Math.random()*34;obs.push({x:W+20,w:h*0.8,h:h});next=260+Math.random()*220-SP*10}
+  obs.forEach(o=>o.x-=sp);
+  obs=obs.filter(o=>o.x>-80);
+  for(const o of obs){if(o.x<100&&o.x+o.w>56&&y<o.h-6)over=true}
+ }
+ obs.forEach(o=>{x.font=o.h+'px serif';x.textAlign='left';x.textBaseline='bottom';x.fillText('__ENEMY__',o.x,G+4)});
+ x.font='44px serif';x.textAlign='center';x.textBaseline='bottom';
+ x.fillText('__EMOJI__',78,G-y+2);
+ x.fillStyle='#fff';x.font='20px sans-serif';x.textAlign='left';x.textBaseline='alphabetic';
+ x.fillText('SCORE '+score,10,26);
+ if(over){x.textAlign='center';x.font='32px sans-serif';x.fillText('GAME OVER',W/2,H/2);x.font='16px sans-serif';x.fillText('タップ / スペースでリトライ',W/2,H/2+36)}
+ requestAnimationFrame(loop)}
+loop();`;
+
+T.clicker=`
+const c=document.getElementById('c'),x=c.getContext('2d');
+const W=c.width,H=c.height;
+let s=0,per=1,auto=0,cost1=10,cost2=50,pop=0;
+c.addEventListener('pointerdown',e=>{
+ const r=c.getBoundingClientRect();
+ const mx=(e.clientX-r.left)*W/r.width,my=(e.clientY-r.top)*H/r.height;
+ if(my>H-140){
+  if(mx<W/2){if(s>=cost1){s-=cost1;per++;cost1=Math.ceil(cost1*1.5)}}
+  else{if(s>=cost2){s-=cost2;auto++;cost2=Math.ceil(cost2*1.6)}}
+ }else{s+=per;pop=10}
+});
+setInterval(()=>{s+=auto},1000);
+function loop(){
+ x.fillStyle='__BG__';x.fillRect(0,0,W,H);
+ x.textAlign='center';x.textBaseline='middle';
+ x.font=(120+pop*3)+'px serif';x.fillText('__EMOJI__',W/2,H/2-60);if(pop>0)pop--;
+ x.fillStyle='__COLOR__';x.font='bold 40px sans-serif';x.fillText(Math.floor(s)+' pt',W/2,70);
+ x.font='16px sans-serif';x.fillText('1タップ +'+per+' / 毎秒 +'+auto,W/2,104);
+ x.fillStyle=s>=cost1?'__COLOR__':'#555';x.fillRect(10,H-130,W/2-15,110);
+ x.fillStyle=s>=cost2?'__COLOR__':'#555';x.fillRect(W/2+5,H-130,W/2-15,110);
+ x.fillStyle='#000';x.font='bold 16px sans-serif';
+ x.fillText('👆 タップ強化',W/4,H-95);x.fillText(cost1+' pt',W/4,H-65);
+ x.fillText('⏱ 自動',W*3/4,H-95);x.fillText(cost2+' pt',W*3/4,H-65);
+ requestAnimationFrame(loop)}
+loop();`;
+
+const NAMES={shooter:'シューティング',dodge:'避けゲー',runner:'ジャンプラン',clicker:'クリッカー'};
+const clean=s=>String(s).replace(/['"\\<>\n\r]/g,'');
+
+function wrap(title,bg,script){
+  return '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">'
+  +'<meta name="viewport" content="width=device-width,initial-scale=1">'
+  +'<title>'+title+'</title>'
+  +'<style>html,body{margin:0;height:100%;background:'+bg+';overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center}canvas{display:block}</style>'
+  +'</head><body><canvas id="c" width="480" height="640"></canvas><script>'
+  +'function fit(){var c=document.getElementById("c"),s=Math.min(innerWidth/480,innerHeight/640);c.style.width=480*s+"px";c.style.height=640*s+"px"}addEventListener("resize",fit);fit();'
+  +script+'<\/script></body></html>';
+}
+
+/* ---------- アイデアを読み取る(AIなしの「おまかせ」) ---------- */
+const THEMES=[
+  [/宇宙|ロケット|UFO|星|エイリアン/,{emoji:'🚀',enemy:'👽',color:'#ffd54a',bg:'#0a0f2c'}],
+  [/猫|ねこ|ネコ/,{emoji:'🐱',enemy:'🐭',color:'#ffb347',bg:'#2b1d3a'}],
+  [/犬|いぬ|イヌ/,{emoji:'🐶',enemy:'🐱',color:'#ffcc80',bg:'#1b3a2a'}],
+  [/恐竜|ダイナソー/,{emoji:'🦖',enemy:'🌵',color:'#8bdc6f',bg:'#3a2a12'}],
+  [/ゾンビ|ホラー|お化け|幽霊/,{emoji:'🔦',enemy:'🧟',color:'#9be37a',bg:'#0b0f0b'}],
+  [/海|魚|サメ|ダイバー/,{emoji:'🐠',enemy:'🦈',color:'#6fd3ff',bg:'#06304f'}],
+  [/忍者|ニンジャ|侍/,{emoji:'🥷',enemy:'👹',color:'#ff6b6b',bg:'#1a1a22'}],
+  [/魔法|ドラゴン|竜|ファンタジー|勇者/,{emoji:'🧙',enemy:'🐉',color:'#b388ff',bg:'#1c1238'}],
+  [/車|レース|バイク/,{emoji:'🏎️',enemy:'🚧',color:'#ff5252',bg:'#222222'}],
+  [/お菓子|食べ物|ケーキ|ラーメン|寿司|フード/,{emoji:'🍰',enemy:'🍅',color:'#ff8fb1',bg:'#3a1f2b'}],
+  [/雪|冬|クリスマス/,{emoji:'⛄',enemy:'❄️',color:'#bfe9ff',bg:'#10243a'}],
+  [/ロボット|未来|サイバー/,{emoji:'🤖',enemy:'👾',color:'#4aa8ff',bg:'#081a2e'}]
+];
+const COLORS=[[/赤/,'#ff5252'],[/青/,'#4aa8ff'],[/緑/,'#5be37d'],[/黄/,'#ffd54a'],[/ピンク/,'#ff7eb6'],[/紫/,'#b388ff'],[/オレンジ/,'#ff9f43'],[/白/,'#ffffff']];
+
+function pick(t){
+  if(/撃|シュート|shoot|弾/i.test(t))return 'shooter';
+  if(/避|よけ|落ち|降/.test(t))return 'dodge';
+  if(/ジャンプ|走|ラン|run|jump/i.test(t))return 'runner';
+  if(/クリック|増|放置|click|タップ/i.test(t))return 'clicker';
+  if(/宇宙|ロケット|UFO/.test(t))return 'shooter';
+  return ['shooter','dodge','runner','clicker'][Math.floor(Math.random()*4)];
+}
+function parseIdea(t){
+  t=t||'';
+  const c={genre:pick(t),title:clean(t).slice(0,16)||'マイゲーム',emoji:'🚀',enemy:'👾',color:'#ffd54a',bg:'#101830',speed:5};
+  for(const [re,v] of THEMES){if(re.test(t)){Object.assign(c,v);break}}
+  for(const [re,col] of COLORS){if(re.test(t)){c.color=col;break}}
+  if(/むずかしい|難しい|ハード|激/.test(t))c.speed=8;
+  if(/かんたん|簡単|やさしい|初心者/.test(t))c.speed=3;
+  return c;
+}
+
+/* ---------- 画面の操作 ---------- */
+function say(t,err){$('msg').textContent=t;$('msg').style.color=err?'#ff7a7a':'#8fe3a0'}
+function show(html){cur=html;$('fr').srcdoc=html;setTimeout(()=>$('fr').focus(),150)}
+function readCfg(){
+  return {genre:$('genre').value,title:$('title').value,emoji:$('emoji').value,enemy:$('enemy').value,
+          color:$('color').value,bg:$('bg').value,speed:parseInt($('speed').value)};
+}
+function applyCfg(c){
+  $('genre').value=c.genre;$('title').value=c.title;$('emoji').value=c.emoji;$('enemy').value=c.enemy;
+  $('color').value=c.color;$('bg').value=c.bg;$('speed').value=c.speed;$('spv').textContent=c.speed;
+}
+function build(c){
+  const code=T[c.genre]
+    .split('__EMOJI__').join(clean(c.emoji)||'🙂')
+    .split('__ENEMY__').join(clean(c.enemy)||'👾')
+    .split('__COLOR__').join(c.color)
+    .split('__BG__').join(c.bg)
+    .split('__SPEED__').join(String(c.speed));
+  show(wrap(clean(c.title)||'マイゲーム',c.bg,code));
+}
+$('speed').oninput=()=>$('spv').textContent=$('speed').value;
+
+let modelsLoaded=false;
+function tab(a){
+  $('boxT').hidden=a;$('boxA').hidden=!a;
+  $('tabT').classList.toggle('on',!a);$('tabA').classList.toggle('on',a);
+  if(a&&!modelsLoaded){modelsLoaded=true;fillModels()}
+}
+$('tabT').onclick=()=>tab(false);
+$('tabA').onclick=()=>tab(true);
+
+$('goAuto').onclick=()=>{
+  const c=parseIdea($('idea').value);
+  applyCfg(c);build(c);
+  say('「'+NAMES[c.genre]+'」を作りました!画面をクリックして遊んでね');
+};
+$('goT').onclick=()=>{
+  const c=readCfg();build(c);
+  say('「'+NAMES[c.genre]+'」を作りました!');
+};
+
+/* ---------- 無料AI(WebLLM:ブラウザの中でAIが動く) ---------- */
+let webllm=null,engine=null,engineModel='';
+
+async function loadLib(){
+  if(!webllm)webllm=await import('https://esm.run/@mlc-ai/web-llm');
+  return webllm;
+}
+async function fillModels(){
+  const sel=$('model');
+  try{
+    const w=await loadLib();
+    const list=w.prebuiltAppConfig.model_list
+      .filter(m=>!/embed|vision|VL|snowflake/i.test(m.model_id))
+      .sort((a,b)=>(a.vram_required_MB||0)-(b.vram_required_MB||0));
+    sel.innerHTML='';
+    list.forEach(m=>{
+      const o=document.createElement('option');
+      o.value=m.model_id;
+      o.textContent=m.model_id.replace('-MLC','')+(m.vram_required_MB?'('+(m.vram_required_MB/1024).toFixed(1)+'GB)':'');
+      sel.appendChild(o);
+    });
+    const pref=[/Qwen2\.5-Coder-3B.*q4f16/,/Qwen2\.5-Coder-1\.5B.*q4f16/,/Llama-3\.2-3B.*q4f16/];
+    for(const re of pref){const m=list.find(m=>re.test(m.model_id));if(m){sel.value=m.model_id;break}}
+  }catch(e){
+    sel.innerHTML='<option value="">読み込み失敗</option>';
+    say('AIの部品を読み込めませんでした(ネット接続か、この環境の制限かも)。かんたんモードは使えます',1);
+  }
+}
+async function ensureEngine(id){
+  if(!navigator.gpu)throw new Error('このブラウザはWebGPUに対応していません。PCのChrome/Edgeで開いてください');
+  const w=await loadLib();
+  if(engine&&engineModel===id)return;
+  if(engine){try{await engine.unload()}catch(e){}engine=null}
+  $('barP').style.width='0%';
+  engine=await w.CreateMLCEngine(id,{initProgressCallback:r=>{
+    $('barP').style.width=Math.round((r.progress||0)*100)+'%';
+    say(r.text||'AIを準備中…');
+  }});
+  engineModel=id;
+  $('barP').style.width='100%';
+}
+async function ask(sys,user,maxTok){
+  const chunks=await engine.chat.completions.create({
+    messages:[{role:'system',content:sys},{role:'user',content:user}],
+    stream:true,temperature:0.6,max_tokens:maxTok
+  });
+  let out='';
+  for await(const ch of chunks){
+    out+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';
+    $('log').textContent=out.slice(-500);
+  }
+  return out;
+}
+
+const SYS_CFG='あなたはゲームデザイナーです。ユーザーのアイデアに合うミニゲームの設定を、JSONだけで出力してください。説明や前置きは書かないでください。形式:{"genre":"shooter","title":"ゲーム名","emoji":"主人公の絵文字1つ","enemy":"敵や障害物の絵文字1つ","color":"#ffd54a","bg":"#101830","speed":5}。genreは shooter(敵を撃つ) / dodge(落ちてくるものを避けて星を集める) / runner(ジャンプで障害物を避ける) / clicker(タップで増やす) のどれか1つ。bgは暗めの色。speedは難しさで1〜10の整数。';
+const SYS_CODE='あなたはゲーム開発者です。ユーザーの要望から、1ファイルで動くHTML5ゲーム(Canvas使用、外部ライブラリなし、絵文字で描画)を、短く単純に(150行以内)作ってください。スマホのタップとPCのキーボードの両方で操作でき、スコア表示・ゲームオーバー・リトライを入れてください。出力は<!DOCTYPE html>から</html>までのコードだけにしてください。';
+
+function parseJSON(t){
+  const m=t.match(/\{[\s\S]*\}/);
+  if(!m)return null;
+  try{return JSON.parse(m[0])}catch(e){return null}
+}
+function normalize(j,idea){
+  const base=parseIdea(idea);
+  const hex=s=>/^#[0-9a-f]{6}$/i.test(s||'');
+  const em=s=>Array.from(clean(String(s||'')).trim()).slice(0,3).join('');
+  return {
+    genre:T[j.genre]?j.genre:base.genre,
+    title:clean(String(j.title||base.title)).slice(0,20),
+    emoji:em(j.emoji)||base.emoji,
+    enemy:em(j.enemy)||base.enemy,
+    color:hex(j.color)?j.color:base.color,
+    bg:hex(j.bg)?j.bg:base.bg,
+    speed:Math.max(1,Math.min(10,parseInt(j.speed)||base.speed))
+  };
+}
+function extract(t){
+  let m=t.match(/<!DOCTYPE[\s\S]*<\/html>/i);
+  if(m)return m[0];
+  const F=String.fromCharCode(96,96,96);
+  m=t.match(new RegExp(F+'(?:html)?\\s*([\\s\\S]*?)(?:'+F+'|$)'));
+  return m?m[1]:t;
+}
+
+$('goA').onclick=async()=>{
+  const idea=$('idea').value.trim();
+  if(!idea){say('ゲームのアイデアを書いてね',1);return}
+  const id=$('model').value;
+  if(!id){say('AIモデルが選べません',1);return}
+  $('goA').disabled=true;$('stop').hidden=false;$('log').textContent='';
+  try{
+    await ensureEngine(id);
+    say('AIが考えています…');
+    if($('aimode').value==='cfg'){
+      const out=await ask(SYS_CFG,idea,300);
+      const j=parseJSON(out);
+      const c=j?normalize(j,idea):parseIdea(idea);
+      applyCfg(c);build(c);
+      say(j?'AIが設定を考えて作りました!「'+NAMES[c.genre]+'」':'AIの返事が読めなかったので、おまかせ設定で作りました');
+    }else{
+      const out=await ask(SYS_CODE,idea,3000);
+      const html=extract(out);
+      if(!/<html|<!DOCTYPE|<canvas|<script/i.test(html))throw new Error('うまくコードになりませんでした。もう一度やるか「設定を考えてもらう」を試してね');
+      show(html);
+      say('AIがコードを書きました!動かなかったら、もう一度作るか「設定を考えてもらう」を試してね');
+    }
+  }catch(e){
+    say('エラー:'+(e.message||e),1);
+  }
+  $('goA').disabled=false;$('stop').hidden=true;
+};
+$('stop').onclick=()=>{if(engine)engine.interruptGenerate()};
+
+/* ---------- コピー・保存・リスタート ---------- */
+$('cp').onclick=async()=>{
+  if(!cur){say('まだゲームがありません',1);return}
+  try{await navigator.clipboard.writeText(cur)}
+  catch(e){const ta=document.createElement('textarea');ta.value=cur;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove()}
+  say('ゲームのHTMLをコピーしました!');
+};
+$('dl').onclick=()=>{
+  if(!cur){say('まだゲームがありません',1);return}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([cur],{type:'text/html'}));
+  a.download='my-game.html';a.click();
+};
+$('rl').onclick=()=>{if(cur)show(cur)};
+
+/* 起動時にサンプルを1つ表示 */
+build(readCfg());
+</script>
+</body>
+</html>
